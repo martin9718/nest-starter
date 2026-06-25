@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { appConfig } from './shared/config/app.config';
 import { validateEnv } from './shared/config/env.schema';
+import { DatabaseModule } from './shared/infrastructure/database/database.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { validateEnv } from './shared/config/env.schema';
       validate: validateEnv,
       load: [appConfig],
     }),
+    DatabaseModule,
   ],
   controllers: [AppController],
   providers: [AppService],

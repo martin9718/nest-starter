@@ -1,7 +1,12 @@
 import { registerAs } from '@nestjs/config';
+import { envSchema } from './env.schema';
 
-export const appConfig = registerAs('app', () => ({
-  nodeEnv: process.env.NODE_ENV ?? 'development',
-  port: Number(process.env.PORT ?? 3000),
-  url: process.env.APP_URL ?? 'http://localhost:3000',
-}));
+export const appConfig = registerAs('app', () => {
+  const env = envSchema.parse(process.env);
+
+  return {
+    nodeEnv: env.NODE_ENV,
+    port: env.PORT,
+    url: env.APP_URL,
+  };
+});
