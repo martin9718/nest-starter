@@ -1,14 +1,13 @@
 import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { ConfigType } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { appConfig } from './shared/config/app.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  const config = app.get(ConfigService);
-  const port = config.get('app.port', { infer: true })!;
-  const url = config.get('app.url', { infer: true })!;
+  const { port, url } = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   await app.listen(port);
 
