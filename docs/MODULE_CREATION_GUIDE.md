@@ -1,0 +1,358 @@
+# Module Creation Guide
+
+How to add a feature module to nest-starter. The **`users`** module is the reference
+implementation — when in doubt, copy its shape.
+
+## Architecture
+
+Hexagonal (ports & adapters). Dependencies always point **inward**:
+
+```
+infrastructure ──▶ application ──▶ domain
+        (adapters)     (use-cases)    (entities, ports, errors)
+```
+
+- **domain** knows nothing about NestJS, Sequelize, HTTP, or `application`.
+- **application** depends only on `domain`.
+- **infrastructure** implements the domain ports and wires HTTP/DB.
+- **`src/shared/`** holds cross-cutting code reused by every module.
+
+## Folder structure
+
+```
+src/modules/<module>/
+  domain/
+    <entity>.entity.ts            # immutable entity (private ctor + factories + toResponse)
+    <entity>.repository.ts        # abstract port (the contract)
+    errors/
+      <something>.error.ts        # domain errors extending ApplicationError
+    types/                          # any domain type without its own home
+      find-all-<entities>-params.ts #   e.g. repo query params + SORTABLE_FIELDS
+  application/
+    <action>.use-case.ts          # one use-case per action
+    dtos/
+      <action>.dto.ts             # plain input DTOs (only when the input transforms)
+  infrastructure/
+    http/
+      controllers/
+        <action>.controller.ts    # one thin controller per action
+      dtos/
+        <action>.http-dto.ts      # request DTOs (class-validator + @ApiProperty)
+        <entity>-response.dto.ts  # response DTOs (@ApiProperty only, for Swagger)
+    persistence/
+      <entity>.model.ts           # sequelize-typescript model
+      sequelize-<entity>.repository.ts  # adapter implementing the port
+  <module>.module.ts
+```
+
+## Step by step (example: a `products` module)
+
+### 1. Domain
+
+**Entity** — immutable, private constructor, static factories, `toResponse`:
+
+```ts
+// domain/product.entity.ts
+import { randomUUID } from 'node:crypto';
+
+interface ProductProps {
+  id: string;
+  name: string;
+  price: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export interface ProductResponse {
+  id: string;
+  name: string;
+  price: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export class Product {
+  private constructor(private readonly props: ProductProps) {}
+
+  static create(input: { name: string; price: number }): Product {
+    const now = new Date();
+    return new Product({ id: randomUUID(), ...input, createdAt: now, updatedAt: now });
+  }
+
+  static fromPersistence(props: ProductProps): Product {
+    return new Product(props);
+  }
+
+  update(changes: { name?: string; price?: number }): Product {
+    return new Product({
+      ...this.props,
+      name: changes.name ?? this.props.name,
+      price: changes.price ?? this.props.price,
+      updatedAt: new Date(),
+    });
+  }
+
+  get id(): string {
+    return this.props.id;
+  }
+  get name(): string {
+    return this.props.name;
+  }
+  get price(): number {
+    return this.props.price;
+  }
+  // ...other getters used by the adapter mapper
+
+  toResponse(): ProductResponse {
+    return { id: this.props.id, name: this.props.name, price: this.props.price, createdAt: this.props.createdAt, updatedAt: this.props.updatedAt };
+  }
+}
+```
+
+**Query types** in `domain/types/` (never inline in the port — see rules):
+
+```ts
+// domain/types/find-all-products-params.ts
+import { PaginationParams } from '../../../../shared/pagination/pagination-params';
+
+export const PRODUCT_SORTABLE_FIELDS = ['name', 'price', 'createdAt'] as const;
+export type ProductSortField = (typeof PRODUCT_SORTABLE_FIELDS)[number];
+
+export interface FindAllProductsParams extends PaginationParams<ProductSortField> {
+  search?: string;
+}
+```
+
+**Repository port** — only the contract:
+
+```ts
+// domain/product.repository.ts
+import { Paginated } from '../../../shared/pagination/paginated';
+import { FindAllProductsParams } from './types/find-all-products-params';
+import { Product } from './product.entity';
+
+export abstract class ProductRepository {
+  abstract create(product: Product): Promise<Product>; // returns the persisted entity
+  abstract update(product: Product): Promise<void>;
+  abstract findById(id: string): Promise<Product | null>;
+  abstract findAll(params: FindAllProductsParams): Promise<Paginated<Product>>;
+  abstract delete(id: string): Promise<void>;
+}
+```
+
+**Domain errors** extend `ApplicationError` (`shared/errors/application.error.ts`):
+
+```ts
+// domain/errors/product-not-found.error.ts
+import { HttpStatus } from '@nestjs/common';
+import { ApplicationError } from '../../../../shared/errors/application.error';
+
+export class ProductNotFoundError extends ApplicationError {
+  readonly codeName = 'PRODUCT_NOT_FOUND';
+  readonly status = HttpStatus.NOT_FOUND;
+  constructor(id: string) {
+    super(`Product with id "${id}" not found`);
+  }
+}
+```
+
+### 2. Application (one use-case per action)
+
+```ts
+// application/create-product.use-case.ts
+import { Injectable } from '@nestjs/common';
+import { Product, ProductResponse } from '../domain/product.entity';
+import { ProductRepository } from '../domain/product.repository';
+import { CreateProductDto } from './dtos/create-product.dto';
+
+@Injectable()
+export class CreateProductUseCase {
+  constructor(private readonly products: ProductRepository) {}
+
+  async execute(dto: CreateProductDto): Promise<ProductResponse> {
+    const product = Product.create(dto);
+    const created = await this.products.create(product);
+    return created.toResponse();
+  }
+}
+```
+
+The **list** use-case takes the domain query type directly (it's a pass-through,
+no transformation), so it needs **no** application DTO:
+
+```ts
+// application/list-products.use-case.ts
+async execute(params: FindAllProductsParams): Promise<Paginated<ProductResponse>> {
+  const result = await this.products.findAll(params);
+  return { ...result, data: result.data.map((p) => p.toResponse()) };
+}
+```
+
+### 3. Infrastructure
+
+**Request DTO** (validated) + **query DTO** extending the pagination factory:
+
+```ts
+// infrastructure/http/dtos/list-products-query.http-dto.ts
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString } from 'class-validator';
+import { PRODUCT_SORTABLE_FIELDS } from '../../../domain/types/find-all-products-params';
+import { PaginationQuery } from '../../../../../shared/infrastructure/http/dtos/pagination.http-dto';
+
+export class ListProductsQueryHttpDto extends PaginationQuery(PRODUCT_SORTABLE_FIELDS) {
+  @ApiPropertyOptional({ description: 'Search by name' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+}
+```
+
+**Model** (sequelize-typescript) and **adapter** with a private `toDomain` mapper:
+
+```ts
+// infrastructure/persistence/sequelize-product.repository.ts
+@Injectable()
+export class SequelizeProductRepository extends ProductRepository {
+  constructor(@InjectModel(ProductModel) private readonly productModel: typeof ProductModel) {
+    super();
+  }
+
+  async create(product: Product): Promise<Product> {
+    const model = await this.productModel.create({ id: product.id, name: product.name, price: product.price });
+    return this.toDomain(model); // return the persisted row (real timestamps/defaults)
+  }
+
+  async findAll({ page, limit, paginate, sortBy, sortOrder, search }: FindAllProductsParams): Promise<Paginated<Product>> {
+    const where: WhereOptions = search ? { name: { [Op.iLike]: `%${search}%` } } : {};
+    const order: Order = [[sortBy ?? 'createdAt', sortOrder ?? 'DESC']];
+    const options: FindAndCountOptions = { where, order };
+    if (paginate !== false) {
+      options.offset = (page - 1) * limit;
+      options.limit = limit;
+    }
+    const { rows, count } = await this.productModel.findAndCountAll(options);
+    return { data: rows.map((m) => this.toDomain(m)), total: count, page, limit };
+  }
+
+  private toDomain(model: ProductModel): Product {
+    /* Product.fromPersistence({...}) */
+  }
+}
+```
+
+**Controller** — thin, one per action, guards + permission + Swagger:
+
+```ts
+// infrastructure/http/controllers/create-product.controller.ts
+@ApiTags('products')
+@ApiBearerAuth()
+@Controller('products')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+export class CreateProductController {
+  constructor(private readonly createProduct: CreateProductUseCase) {}
+
+  @Post()
+  @Permissions(PERMISSIONS.PRODUCTS.WRITE)
+  @ApiOperation({ summary: 'Create a product', description: '...' })
+  @ApiCreatedResponse({ type: ProductResponseDto })
+  @ApiErrorResponse(400, 'Validation failed')
+  @ApiAuthErrorResponses()
+  execute(@Body() dto: CreateProductHttpDto): Promise<ProductResponse> {
+    return this.createProduct.execute(dto);
+  }
+}
+```
+
+For the list endpoint, document the response with `@ApiPaginatedResponse(ProductResponseDto)`.
+
+### 4. Module wiring
+
+```ts
+// products.module.ts
+@Module({
+  imports: [SequelizeModule.forFeature([ProductModel]) /* , SecurityModule if hashing */],
+  controllers: [CreateProductController, ListProductsController /* ...one per action */],
+  providers: [{ provide: ProductRepository, useClass: SequelizeProductRepository }, CreateProductUseCase, ListProductsUseCase /* ...one per action */],
+})
+export class ProductsModule {}
+```
+
+Then register `ProductsModule` in `src/app.module.ts` `imports`.
+
+### 5. Permissions
+
+Add the module's permission codes to the central catalog
+`src/shared/infrastructure/auth/permissions/permissions.constants.ts`:
+
+```ts
+export const PERMISSIONS = {
+  USERS: { READ: 'users:read', WRITE: 'users:write' },
+  PRODUCTS: { READ: 'products:read', WRITE: 'products:write' },
+} as const;
+```
+
+## Rules & conventions
+
+- **Dependency direction:** domain ← application ← infrastructure. Domain never
+  imports from `application` or `infrastructure`.
+- **One file per action:** one controller + one use-case per endpoint.
+- **DI binding:** `{ provide: <AbstractRepo>, useClass: <SequelizeRepo> }`. Code
+  depends on the abstract port, never the concrete class.
+- **ORM never leaks into domain:** the adapter maps rows to entities with a
+  private `toDomain`; models stay in `infrastructure/persistence`.
+- **Repository write contract:** `create` returns the **persisted** entity
+  (`model.create(...)` → `toDomain`); `update` returns `void`; `findAll` returns
+  an assembled `Paginated<Entity>` (meta built in the repo, entities not responses).
+- **Mapping to response happens in the use-case** (`entity.toResponse()`), never
+  in the repository.
+- **Errors:** expected business failures → a domain error extending
+  `ApplicationError` (`codeName` + HTTP `status`); the global `AllExceptionsFilter`
+  formats them. Unexpected anomalies / infra failures → throw a plain `Error`
+  → 500 (logged). No try/catch in controllers.
+- **Type extraction:** `domain/types/` is the home for **any** domain type that
+  doesn't belong to its own file (the entity, port, or error) — repo query
+  params/filters, value objects, unions, the `*_SORTABLE_FIELDS` const, etc. Keep
+  them out of the port/repository file: importing a type from a file that also
+  exports a runtime symbol couples consumers to that module (matters most for
+  runtime consts that can't be erased with `import type`).
+- **List inputs come from the domain** (`FindAll<Entities>Params`); no separate
+  application DTO for list. `create`/`update` inputs DO get an
+  `application/dtos/*.dto.ts` because they transform (e.g. password → hash).
+- **Pagination** has three pieces, all reusable:
+  - input (domain): `PaginationParams<SortUnion>` from `shared/pagination/`.
+  - input (http): `extends PaginationQuery(SORTABLE_FIELDS)` — validates `sortBy`
+    against the whitelist and documents it as an enum.
+  - output: `Paginated<T>` + `@ApiPaginatedResponse(Model)` for Swagger.
+  - The sortable fields have a **single source**: the `*_SORTABLE_FIELDS as const`
+    in `domain/types/`.
+- **Auth:** protect endpoints with `@UseGuards(JwtAuthGuard, PermissionsGuard)` +
+  `@Permissions(...)`. There is no `@Public()` — public endpoints simply omit the
+  guards. Inject the caller with `@User()`.
+- **`import type` gotcha:** a type used in a decorated signature (e.g.
+  `@User() user: AuthenticatedUser`) MUST be imported with `import type`
+  (`isolatedModules` + `emitDecoratorMetadata`).
+
+## Naming conventions
+
+| Kind              | Pattern                            | Example                           |
+| ----------------- | ---------------------------------- | --------------------------------- |
+| Entity            | `<entity>.entity.ts`               | `product.entity.ts`               |
+| Repository port   | `<entity>.repository.ts`           | `product.repository.ts`           |
+| Sequelize adapter | `sequelize-<entity>.repository.ts` | `sequelize-product.repository.ts` |
+| Sequelize model   | `<entity>.model.ts`                | `product.model.ts`                |
+| Use-case          | `<action>.use-case.ts`             | `create-product.use-case.ts`      |
+| Controller        | `<action>.controller.ts`           | `create-product.controller.ts`    |
+| Request DTO       | `<action>.http-dto.ts`             | `create-product.http-dto.ts`      |
+| Response DTO      | `<entity>-response.dto.ts`         | `product-response.dto.ts`         |
+| Application DTO   | `<action>.dto.ts`                  | `create-product.dto.ts`           |
+| Domain error      | `<something>.error.ts`             | `product-not-found.error.ts`      |
+
+## New module checklist
+
+- [ ] `domain/`: entity, repository port, errors, any domain types in `types/`.
+- [ ] `application/`: one use-case per action; input DTOs only where the input transforms.
+- [ ] `infrastructure/http/`: one controller per action (guards + `@Permissions` + Swagger), request/response DTOs.
+- [ ] `infrastructure/persistence/`: model + adapter (private `toDomain`).
+- [ ] `<module>.module.ts`: `forFeature([Model])`, bind repo port, register controllers + use-cases.
+- [ ] Register the module in `app.module.ts`.
+- [ ] Add permission codes to the central `PERMISSIONS` catalog.
+- [ ] `npm run build` + `npx eslint src` clean.
