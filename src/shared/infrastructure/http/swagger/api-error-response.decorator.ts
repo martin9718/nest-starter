@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiResponse } from '@nestjs/swagger';
-import { ErrorResponseDto } from './error-response.dto';
+import { ErrorResponseDto } from '../dtos/error-response.dto';
 
 export function ApiErrorResponse(status: number, description?: string) {
   return applyDecorators(

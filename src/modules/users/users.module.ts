@@ -1,0 +1,36 @@
+import { Module } from '@nestjs/common';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { SecurityModule } from '../../shared/infrastructure/security/security.module';
+import { CreateUserUseCase } from './application/create-user.use-case';
+import { DeleteUserUseCase } from './application/delete-user.use-case';
+import { GetUserUseCase } from './application/get-user.use-case';
+import { ListUsersUseCase } from './application/list-users.use-case';
+import { UpdateUserUseCase } from './application/update-user.use-case';
+import { UserRepository } from './domain/user.repository';
+import { CreateUserController } from './infrastructure/http/controllers/create-user.controller';
+import { DeleteUserController } from './infrastructure/http/controllers/delete-user.controller';
+import { GetUserController } from './infrastructure/http/controllers/get-user.controller';
+import { ListUsersController } from './infrastructure/http/controllers/list-users.controller';
+import { UpdateUserController } from './infrastructure/http/controllers/update-user.controller';
+import { SequelizeUserRepository } from './infrastructure/persistence/sequelize-user.repository';
+import { UserModel } from './infrastructure/persistence/user.model';
+
+@Module({
+  imports: [SequelizeModule.forFeature([UserModel]), SecurityModule],
+  controllers: [
+    CreateUserController,
+    ListUsersController,
+    GetUserController,
+    UpdateUserController,
+    DeleteUserController,
+  ],
+  providers: [
+    { provide: UserRepository, useClass: SequelizeUserRepository },
+    CreateUserUseCase,
+    ListUsersUseCase,
+    GetUserUseCase,
+    UpdateUserUseCase,
+    DeleteUserUseCase,
+  ],
+})
+export class UsersModule {}
