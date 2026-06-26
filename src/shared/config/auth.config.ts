@@ -7,6 +7,7 @@ export const authConfig = registerAs('auth', () => {
   return {
     secret: env.JWT_SECRET,
     expiresIn: env.JWT_EXPIRES_IN,
+    refreshExpiresInDays: env.JWT_REFRESH_EXPIRES_IN_DAYS,
     encryption: env.JWT_ENCRYPTION,
     encryptionKey: env.JWT_ENCRYPTION_KEY,
   };

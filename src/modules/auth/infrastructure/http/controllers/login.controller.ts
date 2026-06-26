@@ -1,9 +1,10 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiErrorResponse } from '../../../../../shared/infrastructure/http/swagger/api-error-response.decorator';
-import { LoginResult, LoginUseCase } from '../../../application/login.use-case';
+import { AuthTokens } from '../../../application/auth-tokens';
+import { LoginUseCase } from '../../../application/login.use-case';
+import { AuthTokensResponseDto } from '../dtos/auth-tokens-response.dto';
 import { LoginHttpDto } from '../dtos/login.http-dto';
-import { LoginResponseDto } from '../dtos/login-response.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -14,12 +15,13 @@ export class LoginController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Log in',
-    description: 'Verifies the credentials and returns a JWT access token.',
+    description:
+      'Verifies the credentials and returns access + refresh tokens.',
   })
-  @ApiOkResponse({ type: LoginResponseDto })
+  @ApiOkResponse({ type: AuthTokensResponseDto })
   @ApiErrorResponse(400, 'Validation failed')
   @ApiErrorResponse(401, 'Invalid credentials')
-  execute(@Body() dto: LoginHttpDto): Promise<LoginResult> {
+  execute(@Body() dto: LoginHttpDto): Promise<AuthTokens> {
     return this.login.execute(dto);
   }
 }

@@ -26,6 +26,7 @@ export const envSchema = z
 
     JWT_SECRET: z.string().min(1),
     JWT_EXPIRES_IN: z.string().min(1).default('15m'),
+    JWT_REFRESH_EXPIRES_IN_DAYS: z.coerce.number().int().positive().default(7),
     JWT_ENCRYPTION: envBool(false),
     JWT_ENCRYPTION_KEY: z.preprocess(
       (value) => (value === '' ? undefined : value),
