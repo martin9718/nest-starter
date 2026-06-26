@@ -1,7 +1,9 @@
 # Module Creation Guide
 
 How to add a feature module to nest-starter. The **`users`** module is the reference
-implementation — when in doubt, copy its shape.
+implementation — when in doubt, copy its shape. The **`roles`** module is a
+second example and the home of the permission-assignment model (see
+[Roles & permission assignment](#roles--permission-assignment)).
 
 ## Architecture
 
@@ -304,14 +306,26 @@ Then register `ProductsModule` in `src/app.module.ts` `imports`.
 ### 5. Permissions
 
 Add the module's permission codes to the central catalog
-`src/shared/infrastructure/auth/permissions/permissions.constants.ts`:
+`src/shared/infrastructure/auth/permissions/permissions.constants.ts`. The
+catalog lives **in code** (it is the single source of truth — type-safe, no
+`permissions` table). The same file derives a flattened `PERMISSION_CODES`
+array + a `PermissionCode` union from it:
 
 ```ts
 export const PERMISSIONS = {
   USERS: { READ: 'users:read', WRITE: 'users:write' },
   PRODUCTS: { READ: 'products:read', WRITE: 'products:write' },
 } as const;
+
+type PermissionGroup = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+export type PermissionCode = PermissionGroup[keyof PermissionGroup];
+
+export const PERMISSION_CODES = Object.values(PERMISSIONS).flatMap((group) => Object.values(group)) as PermissionCode[];
 ```
+
+Use `PERMISSIONS.X.Y` on controllers (`@Permissions(...)`). Use
+`PERMISSION_CODES` wherever a code must be **runtime-validated** — e.g. a DTO
+that accepts codes: `@IsIn(PERMISSION_CODES, { each: true })`.
 
 ### 6. Database migration
 
@@ -342,6 +356,30 @@ async down(queryInterface) {
 
 Apply with `npm run db:migrate` (undo: `npm run db:migrate:undo`). Optional
 seed data: `npm run seed:generate -- seed-products` → fill → `npm run db:seed`.
+
+## Roles & permission assignment
+
+The **`roles`** module is the second reference module and shows how authorization
+is assigned. The model is RBAC resolved **at login** (no per-request DB lookup —
+auth stays stateless):
+
+- A **role** (`roles` table) stores a `name` + an **array of permission codes**
+  (`permissions text[]`), each code belonging to the in-code `PERMISSIONS`
+  catalog. Codes are validated against `PERMISSION_CODES` when a role is
+  created/updated, so the DB never holds an unknown code.
+- A **user** points to a role via a nullable `role_id` FK
+  (`ON DELETE SET NULL`). Assigning is just setting `roleId` on create/update
+  user; the use-case validates the role exists (reusing `RoleNotFoundError`).
+- At **login**, `LoginUseCase` loads the user's role and copies
+  `role.permissions` into the JWT `permissions` claim. The `PermissionsGuard`
+  then reads that claim per request — no DB hit.
+- The coarse `UserRole` enum (`admin`/`user`) is **only** for the admin
+  **bypass** (admin skips all permission checks); granular access comes from the
+  role. An admin needs no `roleId`.
+
+> Direct per-user permissions (overriding the role) are intentionally **not**
+> modeled. If ever needed, add a `users.extra_permissions text[]` column and
+> union it with `role.permissions` at login — no rework of the above.
 
 ## Rules & conventions
 
@@ -386,6 +424,16 @@ seed data: `npm run seed:generate -- seed-products` → fill → `npm run db:see
 - **Auth:** protect endpoints with `@UseGuards(JwtAuthGuard, PermissionsGuard)` +
   `@Permissions(...)`. There is no `@Public()` — public endpoints simply omit the
   guards. Inject the caller with `@User()`.
+- **Array columns:** for a list-of-scalars column (e.g. permission codes) use
+  `DataType.ARRAY(DataType.STRING)` on the model and `Sequelize.ARRAY(...)` in
+  the migration (`defaultValue: []`). Postgres-native — no join table for simple
+  value lists.
+- **Cross-module dependency:** a module may depend on another module's **domain
+  port** (e.g. users → `RoleRepository` to validate a `roleId`). Wire it by
+  importing the other module (which `exports` its repo port) and injecting the
+  port; validate existence in the use-case and **reuse the other module's domain
+  error** (e.g. `RoleNotFoundError`). Keep it acyclic — depend in one direction
+  only (users → roles, never back).
 - **`import type` gotcha:** a type used in a decorated signature (e.g.
   `@User() user: AuthenticatedUser`) MUST be imported with `import type`
   (`isolatedModules` + `emitDecoratorMetadata`).
