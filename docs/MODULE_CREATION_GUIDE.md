@@ -381,6 +381,36 @@ auth stays stateless):
 > modeled. If ever needed, add a `users.extra_permissions text[]` column and
 > union it with `role.permissions` at login — no rework of the above.
 
+## Authentication & tokens
+
+The **`auth`** module issues two tokens (`POST /auth/login` →
+`{ accessToken, refreshToken }`):
+
+- **Access token** — a short-lived JWT (`JWT_EXPIRES_IN`, default 15m). Carries
+  the user's resolved permissions; verified per request by `JwtAuthGuard`
+  **statelessly** (signature + expiry only, no DB). This is why a leaked access
+  token is low-risk and why permission changes apply on the next login/refresh.
+- **Refresh token** — a long-lived (`JWT_REFRESH_EXPIRES_IN_DAYS`, default 7),
+  **stateful** credential to get a new access token without re-login. It is an
+  **opaque random string** (`randomBytes`), stored only as a **SHA-256 hash**
+  (`RefreshTokenHasher` port) in the `refresh_tokens` table — never as a JWT,
+  never in plaintext. The plaintext is returned to the client once.
+
+Flow:
+
+- `POST /auth/refresh { refreshToken }` → looks the token up by hash, checks it
+  is active (not expired, not revoked), **rotates** it (revokes the old, issues
+  a fresh pair), and re-resolves permissions so the new access token is current.
+- `POST /auth/logout { refreshToken }` → revokes that token (idempotent). Both
+  endpoints are public — the refresh token itself is the credential.
+- **`AuthTokensService`** (an application service, not a use-case) centralizes
+  "issue an access + refresh pair for a user"; `LoginUseCase` and
+  `RefreshTokenUseCase` both delegate to it so the logic lives in one place.
+
+> This is the standard split: stateless access + revocable refresh. For
+> instant revocation of access tokens too, add a denylist (e.g. Redis) — don't
+> make `JwtAuthGuard` hit the DB per request.
+
 ## Rules & conventions
 
 - **Dependency direction:** domain ← application ← infrastructure. Domain never
@@ -434,9 +464,18 @@ auth stays stateless):
   port; validate existence in the use-case and **reuse the other module's domain
   error** (e.g. `RoleNotFoundError`). Keep it acyclic — depend in one direction
   only (users → roles, never back).
+- **Application services:** the default is one use-case per action, but when
+  several use-cases share non-trivial logic, extract a plain `@Injectable()`
+  **application service** (e.g. `AuthTokensService`) instead of duplicating or
+  cross-calling use-cases. It depends only on ports, same as a use-case.
+- **Secrets at rest:** never store a credential in plaintext. Passwords →
+  bcrypt (`PasswordHasher`). High-entropy opaque tokens (refresh tokens) →
+  SHA-256 (`RefreshTokenHasher`) so the column stays indexable for lookup;
+  bcrypt's per-hash salt would prevent the lookup and isn't needed for random
+  high-entropy values.
 - **`import type` gotcha:** a type used in a decorated signature (e.g.
-  `@User() user: AuthenticatedUser`) MUST be imported with `import type`
-  (`isolatedModules` + `emitDecoratorMetadata`).
+  `@User() user: AuthenticatedUser`, or `@Inject(x) cfg: ConfigType<...>`) MUST
+  be imported with `import type` (`isolatedModules` + `emitDecoratorMetadata`).
 
 ## Naming conventions
 
