@@ -6,6 +6,7 @@ import { AppService } from './app.service';
 import { appConfig } from './shared/config/app.config';
 import { validateEnv } from './shared/config/env.schema';
 import { AuthModule } from './modules/auth/auth.module';
+import { RolesModule } from './modules/roles/roles.module';
 import { UsersModule } from './modules/users/users.module';
 import { AuthModule as AuthInfrastructureModule } from './shared/infrastructure/auth/auth.module';
 import { DatabaseModule } from './shared/infrastructure/database/database.module';
@@ -21,6 +22,7 @@ import { AllExceptionsFilter } from './shared/infrastructure/http/filters/all-ex
     DatabaseModule,
     AuthInfrastructureModule,
     UsersModule,
+    RolesModule,
     AuthModule,
   ],
   controllers: [AppController],
