@@ -1,9 +1,9 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ApiErrorResponse } from '../../../../../shared/infrastructure/http/swagger/api-error-response.decorator';
-import { AuthTokens } from '../../../application/auth-tokens';
+import { AuthSession } from '../../../application/dtos/auth-session.dto';
 import { RefreshTokenUseCase } from '../../../application/refresh-token.use-case';
-import { AuthTokensResponseDto } from '../dtos/auth-tokens-response.dto';
+import { AuthSessionResponseDto } from '../dtos/auth-session-response.dto';
 import { RefreshTokenHttpDto } from '../dtos/refresh-token.http-dto';
 
 @ApiTags('auth')
@@ -18,10 +18,10 @@ export class RefreshTokenController {
     description:
       'Exchanges a valid refresh token for a new access + refresh token pair (the old refresh token is revoked).',
   })
-  @ApiOkResponse({ type: AuthTokensResponseDto })
+  @ApiOkResponse({ type: AuthSessionResponseDto })
   @ApiErrorResponse(400, 'Validation failed')
   @ApiErrorResponse(401, 'Invalid or expired refresh token')
-  execute(@Body() dto: RefreshTokenHttpDto): Promise<AuthTokens> {
+  execute(@Body() dto: RefreshTokenHttpDto): Promise<AuthSession> {
     return this.refreshToken.execute(dto.refreshToken);
   }
 }

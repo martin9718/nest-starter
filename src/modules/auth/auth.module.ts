@@ -6,7 +6,7 @@ import { AuthModule as AuthInfrastructureModule } from '../../shared/infrastruct
 import { authConfig } from '../../shared/config/auth.config';
 import { RolesModule } from '../roles/roles.module';
 import { UsersModule } from '../users/users.module';
-import { AuthTokensService } from './application/auth-tokens.service';
+import { AuthSessionService } from './application/auth-session.service';
 import { GetMeUseCase } from './application/get-me.use-case';
 import { LoginUseCase } from './application/login.use-case';
 import { LogoutUseCase } from './application/logout.use-case';
@@ -39,7 +39,7 @@ import { SequelizeRefreshTokenRepository } from './infrastructure/persistence/se
       provide: RefreshTokenRepository,
       useClass: SequelizeRefreshTokenRepository,
     },
-    AuthTokensService,
+    AuthSessionService,
     LoginUseCase,
     RefreshTokenUseCase,
     LogoutUseCase,

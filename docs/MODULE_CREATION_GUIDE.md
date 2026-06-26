@@ -383,8 +383,9 @@ auth stays stateless):
 
 ## Authentication & tokens
 
-The **`auth`** module issues two tokens (`POST /auth/login` →
-`{ accessToken, refreshToken }`):
+The **`auth`** module issues an auth session (`POST /auth/login` →
+`{ user, accessToken, refreshToken }`). The `user` (a `UserResponse`) is
+included so the client doesn't need a follow-up `/auth/me` after logging in:
 
 - **Access token** — a short-lived JWT (`JWT_EXPIRES_IN`, default 15m). Carries
   the user's resolved permissions; verified per request by `JwtAuthGuard`
@@ -400,11 +401,13 @@ Flow:
 
 - `POST /auth/refresh { refreshToken }` → looks the token up by hash, checks it
   is active (not expired, not revoked), **rotates** it (revokes the old, issues
-  a fresh pair), and re-resolves permissions so the new access token is current.
+  a fresh session), and re-resolves permissions so the new access token is
+  current. It returns the same `{ user, accessToken, refreshToken }` shape, so
+  the client also gets fresh user data on every refresh.
 - `POST /auth/logout { refreshToken }` → revokes that token (idempotent). Both
   endpoints are public — the refresh token itself is the credential.
-- **`AuthTokensService`** (an application service, not a use-case) centralizes
-  "issue an access + refresh pair for a user"; `LoginUseCase` and
+- **`AuthSessionService`** (an application service, not a use-case) centralizes
+  "issue a session (user + access + refresh) for a user"; `LoginUseCase` and
   `RefreshTokenUseCase` both delegate to it so the logic lives in one place.
 
 > This is the standard split: stateless access + revocable refresh. For
@@ -466,7 +469,7 @@ Flow:
   only (users → roles, never back).
 - **Application services:** the default is one use-case per action, but when
   several use-cases share non-trivial logic, extract a plain `@Injectable()`
-  **application service** (e.g. `AuthTokensService`) instead of duplicating or
+  **application service** (e.g. `AuthSessionService`) instead of duplicating or
   cross-calling use-cases. It depends only on ports, same as a use-case.
 - **Secrets at rest:** never store a credential in plaintext. Passwords →
   bcrypt (`PasswordHasher`). High-entropy opaque tokens (refresh tokens) →

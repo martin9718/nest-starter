@@ -7,12 +7,12 @@ import { RoleRepository } from '../../roles/domain/role.repository';
 import { User } from '../../users/domain/user.entity';
 import { RefreshToken } from '../domain/refresh-token.entity';
 import { RefreshTokenRepository } from '../domain/refresh-token.repository';
-import { AuthTokens } from './auth-tokens';
+import { AuthSession } from './dtos/auth-session.dto';
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
-export class AuthTokensService {
+export class AuthSessionService {
   constructor(
     private readonly roles: RoleRepository,
     private readonly tokenService: TokenService,
@@ -22,7 +22,7 @@ export class AuthTokensService {
     private readonly config: ConfigType<typeof authConfig>,
   ) {}
 
-  async issueFor(user: User): Promise<AuthTokens> {
+  async issueFor(user: User): Promise<AuthSession> {
     const permissions = user.roleId
       ? ((await this.roles.findById(user.roleId))?.permissions ?? [])
       : [];
@@ -42,6 +42,6 @@ export class AuthTokensService {
       RefreshToken.create({ userId: user.id, tokenHash, expiresAt }),
     );
 
-    return { accessToken, refreshToken: token };
+    return { user: user.toResponse(), accessToken, refreshToken: token };
   }
 }
