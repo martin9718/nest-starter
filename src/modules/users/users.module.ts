@@ -32,5 +32,6 @@ import { UserModel } from './infrastructure/persistence/models/user.model';
     UpdateUserUseCase,
     DeleteUserUseCase,
   ],
+  exports: [UserRepository],
 })
 export class UsersModule {}
