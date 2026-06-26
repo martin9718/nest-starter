@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PasswordHasher } from '../../../shared/application/security/password-hasher';
 import { TokenService } from '../../../shared/infrastructure/auth/token/token.service';
+import { RoleRepository } from '../../roles/domain/role.repository';
 import { UserRepository } from '../../users/domain/user.repository';
 import { InvalidCredentialsError } from '../domain/errors/invalid-credentials.error';
 import { LoginDto } from './dtos/login.dto';
@@ -13,6 +14,7 @@ export interface LoginResult {
 export class LoginUseCase {
   constructor(
     private readonly users: UserRepository,
+    private readonly roles: RoleRepository,
     private readonly passwordHasher: PasswordHasher,
     private readonly tokenService: TokenService,
   ) {}
@@ -31,11 +33,15 @@ export class LoginUseCase {
       throw new InvalidCredentialsError();
     }
 
+    const permissions = user.roleId
+      ? ((await this.roles.findById(user.roleId))?.permissions ?? [])
+      : [];
+
     const accessToken = await this.tokenService.issue({
       sub: user.id,
       email: user.email,
       role: user.role,
-      permissions: [],
+      permissions,
     });
 
     return { accessToken };

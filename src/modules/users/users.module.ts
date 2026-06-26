@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { SecurityModule } from '../../shared/infrastructure/security/security.module';
+import { RolesModule } from '../roles/roles.module';
 import { CreateUserUseCase } from './application/create-user.use-case';
 import { DeleteUserUseCase } from './application/delete-user.use-case';
 import { GetUserUseCase } from './application/get-user.use-case';
@@ -16,7 +17,11 @@ import { SequelizeUserRepository } from './infrastructure/persistence/sequelize-
 import { UserModel } from './infrastructure/persistence/models/user.model';
 
 @Module({
-  imports: [SequelizeModule.forFeature([UserModel]), SecurityModule],
+  imports: [
+    SequelizeModule.forFeature([UserModel]),
+    SecurityModule,
+    RolesModule,
+  ],
   controllers: [
     CreateUserController,
     ListUsersController,
