@@ -5,7 +5,7 @@ import { Paginated } from '../../../../shared/pagination/paginated';
 import { FindAllUsersParams } from '../../domain/types/find-all-users-params';
 import { User } from '../../domain/user.entity';
 import { UserRepository } from '../../domain/user.repository';
-import { UserModel } from './user.model';
+import { UserModel } from './models/user.model';
 
 @Injectable()
 export class SequelizeUserRepository extends UserRepository {

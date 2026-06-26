@@ -13,7 +13,7 @@ import { GetUserController } from './infrastructure/http/controllers/get-user.co
 import { ListUsersController } from './infrastructure/http/controllers/list-users.controller';
 import { UpdateUserController } from './infrastructure/http/controllers/update-user.controller';
 import { SequelizeUserRepository } from './infrastructure/persistence/sequelize-user.repository';
-import { UserModel } from './infrastructure/persistence/user.model';
+import { UserModel } from './infrastructure/persistence/models/user.model';
 
 @Module({
   imports: [SequelizeModule.forFeature([UserModel]), SecurityModule],

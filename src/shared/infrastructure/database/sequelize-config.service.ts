@@ -22,7 +22,8 @@ export class SequelizeConfigService implements SequelizeOptionsFactory {
       password: this.config.password,
       database: this.config.database,
       autoLoadModels: true,
-      synchronize: this.config.synchronize,
+      // Schema is owned by migrations; never auto-sync.
+      synchronize: false,
       logging: this.config.logging ? console.log : false,
       ...(this.config.ssl && {
         dialectOptions: {

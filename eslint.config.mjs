@@ -6,7 +6,14 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['eslint.config.mjs', 'commitlint.config.js', '.lintstagedrc.js'],
+    ignores: [
+      'eslint.config.mjs',
+      'commitlint.config.js',
+      '.lintstagedrc.js',
+      'src/shared/infrastructure/database/config/**',
+      'src/shared/infrastructure/database/migrations/**',
+      'src/shared/infrastructure/database/seeders/**',
+    ],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

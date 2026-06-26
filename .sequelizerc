@@ -1,0 +1,9 @@
+const path = require('path');
+
+const base = path.join(__dirname, 'src/shared/infrastructure/database');
+
+module.exports = {
+  config: path.join(base, 'config/config.js'),
+  'migrations-path': path.join(base, 'migrations'),
+  'seeders-path': path.join(base, 'seeders'),
+};

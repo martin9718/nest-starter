@@ -11,7 +11,6 @@ export const databaseConfig = registerAs('database', () => {
     password: env.DB_PASSWORD,
     database: env.DB_NAME,
     ssl: env.DB_SSL,
-    synchronize: env.DB_SYNCHRONIZE,
     logging: env.DB_LOGGING,
   };
 });

@@ -22,7 +22,6 @@ export const envSchema = z
     DB_PASSWORD: z.string().min(1),
     DB_NAME: z.string().min(1),
     DB_SSL: envBool(false),
-    DB_SYNCHRONIZE: envBool(false),
     DB_LOGGING: envBool(false),
 
     JWT_SECRET: z.string().min(1),

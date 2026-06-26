@@ -6,9 +6,9 @@ import {
   Table,
   UpdatedAt,
 } from 'sequelize-typescript';
-import { UserRole } from '../../../../shared/infrastructure/auth/enums/user-role.enum';
+import { UserRole } from '../../../../../shared/infrastructure/auth/enums/user-role.enum';
 
-@Table({ tableName: 'users' })
+@Table({ tableName: 'users', underscored: true })
 export class UserModel extends Model {
   @Column({ type: DataType.UUID, primaryKey: true })
   id: string;
