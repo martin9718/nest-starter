@@ -40,7 +40,8 @@ src/modules/<module>/
         <action>.http-dto.ts      # request DTOs (class-validator + @ApiProperty)
         <entity>-response.dto.ts  # response DTOs (@ApiProperty only, for Swagger)
     persistence/
-      <entity>.model.ts           # sequelize-typescript model
+      models/
+        <entity>.model.ts         # sequelize-typescript model(s) (grouped here)
       sequelize-<entity>.repository.ts  # adapter implementing the port
   <module>.module.ts
 ```
@@ -206,7 +207,29 @@ export class ListProductsQueryHttpDto extends PaginationQuery(PRODUCT_SORTABLE_F
 }
 ```
 
-**Model** (sequelize-typescript) and **adapter** with a private `toDomain` mapper:
+**Model** in `persistence/models/` — `underscored: true` maps camelCase
+attributes to snake_case DB columns (`passwordHash` ↔ `password_hash`,
+`createdAt` ↔ `created_at`). Table names are snake_case too (`order_items`).
+
+```ts
+// infrastructure/persistence/models/product.model.ts
+@Table({ tableName: 'products', underscored: true })
+export class ProductModel extends Model {
+  @Column({ type: DataType.UUID, primaryKey: true })
+  id: string;
+
+  @Column({ type: DataType.STRING, allowNull: false })
+  name: string;
+
+  @Column({ type: DataType.DECIMAL(12, 2), allowNull: false })
+  price: number;
+
+  @CreatedAt createdAt: Date; // column: created_at
+  @UpdatedAt updatedAt: Date; // column: updated_at
+}
+```
+
+**Adapter** with a private `toDomain` mapper:
 
 ```ts
 // infrastructure/persistence/sequelize-product.repository.ts
@@ -290,6 +313,36 @@ export const PERMISSIONS = {
 } as const;
 ```
 
+### 6. Database migration
+
+The schema is owned by migrations (`synchronize` is always off). Generate one
+with the CLI and fill in the table — columns are **snake_case** (matching the
+model's `underscored: true`):
+
+```bash
+npm run migration:generate -- create-products-table
+```
+
+```js
+// src/shared/infrastructure/database/migrations/<timestamp>-create-products-table.js
+async up(queryInterface, Sequelize) {
+  await queryInterface.createTable('products', {
+    id: { type: Sequelize.UUID, primaryKey: true, allowNull: false },
+    name: { type: Sequelize.STRING, allowNull: false },
+    price: { type: Sequelize.DECIMAL(12, 2), allowNull: false },
+    created_at: { type: Sequelize.DATE, allowNull: false },
+    updated_at: { type: Sequelize.DATE, allowNull: false },
+  });
+},
+async down(queryInterface) {
+  await queryInterface.dropTable('products');
+  // also DROP TYPE the enum if the table has one (Postgres keeps it after dropTable)
+}
+```
+
+Apply with `npm run db:migrate` (undo: `npm run db:migrate:undo`). Optional
+seed data: `npm run seed:generate -- seed-products` → fill → `npm run db:seed`.
+
 ## Rules & conventions
 
 - **Dependency direction:** domain ← application ← infrastructure. Domain never
@@ -298,7 +351,13 @@ export const PERMISSIONS = {
 - **DI binding:** `{ provide: <AbstractRepo>, useClass: <SequelizeRepo> }`. Code
   depends on the abstract port, never the concrete class.
 - **ORM never leaks into domain:** the adapter maps rows to entities with a
-  private `toDomain`; models stay in `infrastructure/persistence`.
+  private `toDomain`; models live in `infrastructure/persistence/models/`.
+- **DB naming:** tables and columns are **snake_case**; models use
+  `underscored: true` so camelCase attributes map to them automatically. No code
+  outside the model/migration deals with snake_case.
+- **Migrations own the schema:** `synchronize` is always off. Every table/column
+  change ships as a sequelize-cli migration (generated with
+  `npm run migration:generate`). Never edit the DB by hand or via auto-sync.
 - **Repository write contract:** `create` returns the **persisted** entity
   (`model.create(...)` → `toDomain`); `update` returns `void`; `findAll` returns
   an assembled `Paginated<Entity>` (meta built in the repo, entities not responses).
@@ -351,7 +410,8 @@ export const PERMISSIONS = {
 - [ ] `domain/`: entity, repository port, errors, any domain types in `types/`.
 - [ ] `application/`: one use-case per action; input DTOs only where the input transforms.
 - [ ] `infrastructure/http/`: one controller per action (guards + `@Permissions` + Swagger), request/response DTOs.
-- [ ] `infrastructure/persistence/`: model + adapter (private `toDomain`).
+- [ ] `infrastructure/persistence/`: model(s) in `models/` (`underscored: true`) + adapter (private `toDomain`).
+- [ ] Migration for the table (`npm run migration:generate -- ...`) with snake_case columns; `npm run db:migrate`.
 - [ ] `<module>.module.ts`: `forFeature([Model])`, bind repo port, register controllers + use-cases.
 - [ ] Register the module in `app.module.ts`.
 - [ ] Add permission codes to the central `PERMISSIONS` catalog.
