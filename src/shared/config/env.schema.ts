@@ -43,6 +43,13 @@ export const envSchema = z
     AWS_S3_BUCKET: optionalString,
     LOCAL_STORAGE_PATH: z.string().min(1).default('./storage'),
     LOCAL_STORAGE_URL: z.url().default('http://localhost:3000/storage'),
+
+    MAIL_HOST: z.string().min(1).default('localhost'),
+    MAIL_PORT: z.coerce.number().int().positive().default(1025),
+    MAIL_SECURE: envBool(false),
+    MAIL_USER: optionalString,
+    MAIL_PASSWORD: optionalString,
+    MAIL_FROM: z.string().min(1).default('Nest Starter <no-reply@nest-starter.dev>'),
   })
   .refine((env) => !env.JWT_ENCRYPTION || Boolean(env.JWT_ENCRYPTION_KEY), {
     message: 'JWT_ENCRYPTION_KEY is required when JWT_ENCRYPTION is true',

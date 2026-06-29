@@ -367,9 +367,11 @@ Cross-cutting subsystems are **not** feature modules — they live in
   work).
 - **[File storage & uploads](./STORAGE.md)** — the `FileStorage` port, the
   local/s3 adapters, and the file-upload endpoint pattern.
+- **[Email](./EMAIL.md)** — the `Mailer` port, React Email templates, the
+  Nodemailer adapter, and the inline fire-and-forget send pattern.
 
-> When you add a new cross-cutting subsystem (email, cache, jobs…), give it its
-> own `docs/<SUBSYSTEM>.md` and link it here — don't grow this guide.
+> When you add a new cross-cutting subsystem (cache, jobs…), give it its own
+> `docs/<SUBSYSTEM>.md` and link it here — don't grow this guide.
 
 ## Rules & conventions
 

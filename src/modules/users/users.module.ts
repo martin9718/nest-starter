@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SequelizeModule } from '@nestjs/sequelize';
+import { MailModule } from '../../shared/infrastructure/mail/mail.module';
 import { SecurityModule } from '../../shared/infrastructure/security/security.module';
 import { StorageModule } from '../../shared/infrastructure/storage/storage.module';
 import { RolesModule } from '../roles/roles.module';
@@ -24,6 +25,7 @@ import { UserModel } from './infrastructure/persistence/models/user.model';
     SequelizeModule.forFeature([UserModel]),
     SecurityModule,
     StorageModule,
+    MailModule,
     RolesModule,
   ],
   controllers: [
