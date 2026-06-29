@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PasswordHasher } from '../../../shared/application/security/password-hasher';
+import { UserInactiveError } from '../../users/domain/errors/user-inactive.error';
 import { UserRepository } from '../../users/domain/user.repository';
 import { InvalidCredentialsError } from '../domain/errors/invalid-credentials.error';
 import { AuthSessionService } from './auth-session.service';
@@ -26,6 +27,10 @@ export class LoginUseCase {
     );
     if (!passwordMatches) {
       throw new InvalidCredentialsError();
+    }
+
+    if (!user.isActive) {
+      throw new UserInactiveError();
     }
 
     return this.authSession.issueFor(user);

@@ -40,6 +40,12 @@ Flow:
 > instant revocation of access tokens too, add a denylist (e.g. Redis) — don't
 > make `JwtAuthGuard` hit the DB per request.
 
+**Disabled accounts.** A user has an `is_active` flag (toggle via
+`PATCH /users/:id { isActive }`). Both `login` and `refresh` reject an inactive
+account with `USER_INACTIVE` (403). Consistent with the stateless design, an
+already-issued access token stays valid until it expires (~15m) — disabling
+stops new logins and refreshes, not a live token.
+
 ## Authorization model (RBAC + overrides)
 
 Full RBAC with per-user overrides, resolved **at login** (no per-request DB

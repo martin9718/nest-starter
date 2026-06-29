@@ -8,6 +8,7 @@ interface UserProps {
   passwordHash: string;
   role: UserRole;
   avatarUrl: string | null;
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,6 +19,7 @@ export interface UserResponse {
   name: string;
   role: UserRole;
   avatarUrl: string | null;
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -39,6 +41,7 @@ export class User {
       passwordHash: input.passwordHash,
       role: input.role,
       avatarUrl: null,
+      isActive: true,
       createdAt: now,
       updatedAt: now,
     });
@@ -52,6 +55,7 @@ export class User {
     name?: string;
     role?: UserRole;
     avatarUrl?: string | null;
+    isActive?: boolean;
   }): User {
     return new User({
       ...this.props,
@@ -61,6 +65,7 @@ export class User {
         changes.avatarUrl === undefined
           ? this.props.avatarUrl
           : changes.avatarUrl,
+      isActive: changes.isActive ?? this.props.isActive,
       updatedAt: new Date(),
     });
   }
@@ -89,6 +94,10 @@ export class User {
     return this.props.avatarUrl;
   }
 
+  get isActive(): boolean {
+    return this.props.isActive;
+  }
+
   get createdAt(): Date {
     return this.props.createdAt;
   }
@@ -104,6 +113,7 @@ export class User {
       name: this.props.name,
       role: this.props.role,
       avatarUrl: this.props.avatarUrl,
+      isActive: this.props.isActive,
       createdAt: this.props.createdAt,
       updatedAt: this.props.updatedAt,
     };

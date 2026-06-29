@@ -17,6 +17,7 @@ export class UpdateUserUseCase {
     const updated = user.update({
       name: dto.name,
       role: dto.role,
+      isActive: dto.isActive,
     });
     await this.users.update(updated);
     return updated.toResponse();

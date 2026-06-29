@@ -20,6 +20,9 @@ export class UserResponseDto {
   })
   avatarUrl: string | null;
 
+  @ApiProperty({ example: true })
+  isActive: boolean;
+
   @ApiProperty()
   createdAt: Date;
 

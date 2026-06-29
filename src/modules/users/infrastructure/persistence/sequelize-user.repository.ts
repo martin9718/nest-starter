@@ -34,6 +34,7 @@ export class SequelizeUserRepository extends UserRepository {
         passwordHash: user.passwordHash,
         role: user.role,
         avatarUrl: user.avatarUrl,
+        isActive: user.isActive,
       },
       { where: { id: user.id } },
     );
@@ -95,6 +96,7 @@ export class SequelizeUserRepository extends UserRepository {
       passwordHash: model.passwordHash,
       role: model.role,
       avatarUrl: model.avatarUrl,
+      isActive: model.isActive,
       createdAt: model.createdAt,
       updatedAt: model.updatedAt,
     });

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { RefreshTokenHasher } from '../../../shared/application/security/refresh-token-hasher';
+import { UserInactiveError } from '../../users/domain/errors/user-inactive.error';
 import { UserRepository } from '../../users/domain/user.repository';
 import { InvalidRefreshTokenError } from '../domain/errors/invalid-refresh-token.error';
 import { RefreshTokenRepository } from '../domain/refresh-token.repository';
@@ -27,6 +28,9 @@ export class RefreshTokenUseCase {
     const user = await this.users.findById(stored.userId);
     if (!user) {
       throw new InvalidRefreshTokenError();
+    }
+    if (!user.isActive) {
+      throw new UserInactiveError();
     }
 
     return this.authSession.issueFor(user);

@@ -28,6 +28,9 @@ export class UserModel extends Model {
   @Column({ type: DataType.STRING, allowNull: true })
   avatarUrl: string | null;
 
+  @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: true })
+  isActive: boolean;
+
   @CreatedAt
   createdAt: Date;
 
