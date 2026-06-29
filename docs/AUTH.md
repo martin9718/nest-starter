@@ -101,6 +101,26 @@ grant, not flipping one field.
 The `users.role` enum (`admin`/`user`) is kept **only as a front-end label** (to
 vary UI) and carries **no** authorization power.
 
+## Managing access (endpoints)
+
+Assignments are managed through the API (the `access-control` and `permissions`
+modules). All require `roles:read`/`roles:write` — **not** `users:write`, so a
+user-manager can't grant themselves privileges:
+
+| Endpoint                                                  | Does                                   | Permission    |
+| --------------------------------------------------------- | -------------------------------------- | ------------- |
+| `GET /permissions`                                        | list the catalog (with `display_name`) | `roles:read`  |
+| `GET /users/:id/roles`                                    | the user's roles                       | `roles:read`  |
+| `POST /users/:id/roles` `{ roleId }`                      | assign a role (idempotent)             | `roles:write` |
+| `DELETE /users/:id/roles/:roleId`                         | remove a role                          | `roles:write` |
+| `GET /users/:id/permissions`                              | the user's direct overrides            | `roles:read`  |
+| `POST /users/:id/permissions` `{ code, effect, reason? }` | upsert an ALLOW/DENY override          | `roles:write` |
+| `DELETE /users/:id/permissions/:code`                     | remove an override                     | `roles:write` |
+| `GET /users/:id/effective-permissions`                    | the resolved set (debug)               | `roles:read`  |
+
+The **`super-admin`** role is protected: it can't be updated, deleted, or
+assigned via the API (a `PROTECTED_ROLE` 403) — only the seeder manages it.
+
 ## Protecting an endpoint
 
 Guard with `@UseGuards(JwtAuthGuard, PermissionsGuard)` + `@Permissions(...)` and
