@@ -71,43 +71,56 @@ the `PORT` environment variable.
 
 ## Available scripts
 
+**Application**
+
 | Command                | What it does                              |
 | ---------------------- | ----------------------------------------- |
-| `pnpm run start`       | Run the app once                          |
 | `pnpm run start:dev`   | Run in watch mode (auto-reload on change) |
 | `pnpm run start:debug` | Watch mode with the debugger attached     |
+| `pnpm run start`       | Run the app once                          |
 | `pnpm run start:prod`  | Run the compiled build (`dist/`)          |
 | `pnpm run build`       | Compile TypeScript to `dist/` with `tsc`  |
 | `pnpm run lint`        | Lint and auto-fix with ESLint             |
 | `pnpm run format`      | Format the code with Prettier             |
-| `pnpm run test`        | Run unit tests (Jest)                     |
-| `pnpm run test:e2e`    | Run end-to-end tests                      |
-| `pnpm run test:cov`    | Run tests with a coverage report          |
+
+**Database** (Sequelize CLI — see the [Module Creation Guide](./docs/MODULE_CREATION_GUIDE.md))
+
+| Command                                 | What it does                  |
+| --------------------------------------- | ----------------------------- |
+| `pnpm run db:migrate`                   | Run pending migrations        |
+| `pnpm run db:migrate:undo`              | Revert the last migration     |
+| `pnpm run db:seed`                      | Run all seeders               |
+| `pnpm run db:seed:undo`                 | Revert all seeders            |
+| `pnpm run migration:generate -- <name>` | Scaffold a new migration file |
+| `pnpm run seed:generate -- <name>`      | Scaffold a new seeder file    |
 
 ---
 
 ## Project structure
 
+The codebase follows a **hexagonal (ports & adapters)** architecture. Each
+feature lives in `src/modules/<feature>/` split into `domain` / `application` /
+`infrastructure`; cross-cutting code lives in `src/shared/`.
+
 ```
 nest-starter/
 ├── src/
-│   ├── app.controller.ts        # example controller
-│   ├── app.controller.spec.ts   # example unit test
-│   ├── app.service.ts           # example provider
+│   ├── modules/                 # feature modules (users, roles, auth, …)
+│   │   └── users/
+│   │       ├── domain/          # entities, repository ports, errors
+│   │       ├── application/     # use-cases (one per action)
+│   │       └── infrastructure/  # http controllers/dtos + persistence adapters
+│   ├── shared/                  # cross-cutting: config, auth, storage, errors, pagination
 │   ├── app.module.ts            # root module
 │   └── main.ts                  # application entry point
-├── test/                        # e2e tests
+├── docs/                        # architecture & subsystem docs (see below)
+├── docker-compose.yml           # local PostgreSQL
 ├── .nvmrc                       # Node version pin
-├── nest-cli.json                # Nest CLI config
-├── tsconfig.json                # TypeScript config
 └── package.json
 ```
 
----
+For how to add a module and how each subsystem works, see **[`docs/`](./docs/README.md)**:
 
-## Notes
-
-- **Builder:** the project compiles with `tsc` (the default). If builds ever feel
-  slow, switching to the SWC builder is a one-line change (`nest build --builder swc`).
-- **Reproducible installs:** always commit changes to `pnpm-lock.yaml`. Never mix
-  package managers (no `npm install` / `yarn` here).
+- [Module Creation Guide](./docs/MODULE_CREATION_GUIDE.md) — architecture, layout, step-by-step recipe.
+- [Authentication & authorization](./docs/AUTH.md) — tokens, roles & permissions.
+- [File storage & uploads](./docs/STORAGE.md) — storage port, adapters, upload pattern.

@@ -2,8 +2,8 @@
 
 How to add a feature module to nest-starter. The **`users`** module is the reference
 implementation — when in doubt, copy its shape. The **`roles`** module is a
-second example and the home of the permission-assignment model (see
-[Roles & permission assignment](#roles--permission-assignment)).
+second example; the authorization model it powers is documented in
+[Authentication & authorization](./AUTH.md).
 
 ## Architecture
 
@@ -357,121 +357,19 @@ async down(queryInterface) {
 Apply with `npm run db:migrate` (undo: `npm run db:migrate:undo`). Optional
 seed data: `npm run seed:generate -- seed-products` → fill → `npm run db:seed`.
 
-## Roles & permission assignment
+## Related subsystems
 
-The **`roles`** module is the second reference module and shows how authorization
-is assigned. The model is RBAC resolved **at login** (no per-request DB lookup —
-auth stays stateless):
+Cross-cutting subsystems are **not** feature modules — they live in
+`src/shared/` and are documented separately:
 
-- A **role** (`roles` table) stores a `name` + an **array of permission codes**
-  (`permissions text[]`), each code belonging to the in-code `PERMISSIONS`
-  catalog. Codes are validated against `PERMISSION_CODES` when a role is
-  created/updated, so the DB never holds an unknown code.
-- A **user** points to a role via a nullable `role_id` FK
-  (`ON DELETE SET NULL`). Assigning is just setting `roleId` on create/update
-  user; the use-case validates the role exists (reusing `RoleNotFoundError`).
-- At **login**, `LoginUseCase` loads the user's role and copies
-  `role.permissions` into the JWT `permissions` claim. The `PermissionsGuard`
-  then reads that claim per request — no DB hit.
-- The coarse `UserRole` enum (`admin`/`user`) is **only** for the admin
-  **bypass** (admin skips all permission checks); granular access comes from the
-  role. An admin needs no `roleId`.
+- **[Authentication & authorization](./AUTH.md)** — login, access/refresh
+  tokens, and the roles & permissions model (how `roleId` and `@Permissions`
+  work).
+- **[File storage & uploads](./STORAGE.md)** — the `FileStorage` port, the
+  local/s3 adapters, and the file-upload endpoint pattern.
 
-> Direct per-user permissions (overriding the role) are intentionally **not**
-> modeled. If ever needed, add a `users.extra_permissions text[]` column and
-> union it with `role.permissions` at login — no rework of the above.
-
-## Authentication & tokens
-
-The **`auth`** module issues an auth session (`POST /auth/login` →
-`{ user, accessToken, refreshToken }`). The `user` (a `UserResponse`) is
-included so the client doesn't need a follow-up `/auth/me` after logging in:
-
-- **Access token** — a short-lived JWT (`JWT_EXPIRES_IN`, default 15m). Carries
-  the user's resolved permissions; verified per request by `JwtAuthGuard`
-  **statelessly** (signature + expiry only, no DB). This is why a leaked access
-  token is low-risk and why permission changes apply on the next login/refresh.
-- **Refresh token** — a long-lived (`JWT_REFRESH_EXPIRES_IN_DAYS`, default 7),
-  **stateful** credential to get a new access token without re-login. It is an
-  **opaque random string** (`randomBytes`), stored only as a **SHA-256 hash**
-  (`RefreshTokenHasher` port) in the `refresh_tokens` table — never as a JWT,
-  never in plaintext. The plaintext is returned to the client once.
-
-Flow:
-
-- `POST /auth/refresh { refreshToken }` → looks the token up by hash, checks it
-  is active (not expired, not revoked), **rotates** it (revokes the old, issues
-  a fresh session), and re-resolves permissions so the new access token is
-  current. It returns the same `{ user, accessToken, refreshToken }` shape, so
-  the client also gets fresh user data on every refresh.
-- `POST /auth/logout { refreshToken }` → revokes that token (idempotent). Both
-  endpoints are public — the refresh token itself is the credential.
-- **`AuthSessionService`** (an application service, not a use-case) centralizes
-  "issue a session (user + access + refresh) for a user"; `LoginUseCase` and
-  `RefreshTokenUseCase` both delegate to it so the logic lives in one place.
-
-> This is the standard split: stateless access + revocable refresh. For
-> instant revocation of access tokens too, add a denylist (e.g. Redis) — don't
-> make `JwtAuthGuard` hit the DB per request.
-
-## File storage & uploads
-
-File storage is a **shared hexagonal kernel**, not a module. The port
-`FileStorage` lives in `src/shared/application/storage/file-storage.ts`:
-
-```ts
-abstract class FileStorage {
-  upload(buffer: Buffer, options?: UploadOptions): Promise<StoredFile>; // { key, url }
-  delete(key: string): Promise<void>;
-  getPublicUrl(key: string): string;
-  keyFromUrl(url: string): string; // inverse of getPublicUrl
-}
-```
-
-Two adapters in `src/shared/infrastructure/storage/` extend a shared
-`BaseFileStorage` (which owns key generation `{folder}/{uuid}.{ext}` and
-MIME→extension mapping):
-
-- **`LocalFileStorage`** — writes under `LOCAL_STORAGE_PATH` with `node:fs`;
-  public URL is `{LOCAL_STORAGE_URL}/{key}`. For dev/local.
-- **`S3FileStorage`** — `@aws-sdk/client-s3` (PutObject/DeleteObject); public URL
-  is `https://{bucket}.s3.{region}.amazonaws.com/{key}`.
-
-`StorageModule` picks the adapter with a `useFactory` on `STORAGE_PROVIDER`
-(`local` | `s3`) and **exports the `FileStorage` port** — exactly the
-env-selected-adapter pattern used by `TokenService`. Import `StorageModule` in
-any module that needs files and inject `FileStorage` (the port, never an
-adapter). `storageConfig` is in the global `ConfigModule` `load` array so
-`main.ts` can read it.
-
-**Serving local files:** when `STORAGE_PROVIDER=local`, `main.ts` registers
-`app.useStaticAssets(LOCAL_STORAGE_PATH, { prefix: '/storage/' })` (needs
-`NestExpressApplication`). The `storage/` dir is git-ignored.
-
-**Env (`s3` requires its vars via a Zod `.refine`):** `STORAGE_PROVIDER`,
-`LOCAL_STORAGE_PATH`/`LOCAL_STORAGE_URL`, `AWS_REGION`/`AWS_S3_BUCKET`/
-`AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`.
-
-### File-upload endpoint pattern
-
-See `POST /users/:id/avatar` (`update-user-avatar.controller.ts`):
-
-- `@UseInterceptors(FileInterceptor('file'))` reads a single multipart `file`.
-- `@UploadedFile(new ParseFilePipe({ validators: [...] }))` validates **before**
-  the handler: `MaxFileSizeValidator` (5MB) + `FileTypeValidator`
-  (`/^image\/(jpeg|png|webp)$/`). `FileTypeValidator` checks the real content
-  (magic numbers), not just the declared MIME — a `.txt` renamed `.png` is
-  rejected with 400.
-- Swagger needs `@ApiConsumes('multipart/form-data')` + an `@ApiBody` schema
-  with `file: { type: 'string', format: 'binary' }` (no DTO class for the body).
-- The controller passes only `file.buffer` + `file.mimetype` to the use-case —
-  `Express.Multer.File` stays in the HTTP layer.
-
-**Replace semantics in the use-case** (`update-user-avatar.use-case.ts`):
-capture the old URL → `storage.upload(buffer, { folder, contentType })` → set
-the new URL on the entity and persist → if an old URL existed,
-`storage.delete(storage.keyFromUrl(oldUrl))`. The entity stores the **full
-URL** (not the key); `keyFromUrl` recovers the key for deletion.
+> When you add a new cross-cutting subsystem (email, cache, jobs…), give it its
+> own `docs/<SUBSYSTEM>.md` and link it here — don't grow this guide.
 
 ## Rules & conventions
 
