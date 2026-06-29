@@ -17,6 +17,12 @@ export class UserResponseDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   roleId: string | null;
 
+  @ApiProperty({
+    nullable: true,
+    example: 'http://localhost:3000/storage/avatars/abc.jpg',
+  })
+  avatarUrl: string | null;
+
   @ApiProperty()
   createdAt: Date;
 

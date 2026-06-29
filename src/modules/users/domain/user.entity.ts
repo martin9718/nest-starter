@@ -8,6 +8,7 @@ interface UserProps {
   passwordHash: string;
   role: UserRole;
   roleId: string | null;
+  avatarUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,6 +19,7 @@ export interface UserResponse {
   name: string;
   role: UserRole;
   roleId: string | null;
+  avatarUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,6 +42,7 @@ export class User {
       passwordHash: input.passwordHash,
       role: input.role,
       roleId: input.roleId ?? null,
+      avatarUrl: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -53,12 +56,17 @@ export class User {
     name?: string;
     role?: UserRole;
     roleId?: string | null;
+    avatarUrl?: string | null;
   }): User {
     return new User({
       ...this.props,
       name: changes.name ?? this.props.name,
       role: changes.role ?? this.props.role,
       roleId: changes.roleId === undefined ? this.props.roleId : changes.roleId,
+      avatarUrl:
+        changes.avatarUrl === undefined
+          ? this.props.avatarUrl
+          : changes.avatarUrl,
       updatedAt: new Date(),
     });
   }
@@ -87,6 +95,10 @@ export class User {
     return this.props.roleId;
   }
 
+  get avatarUrl(): string | null {
+    return this.props.avatarUrl;
+  }
+
   get createdAt(): Date {
     return this.props.createdAt;
   }
@@ -102,6 +114,7 @@ export class User {
       name: this.props.name,
       role: this.props.role,
       roleId: this.props.roleId,
+      avatarUrl: this.props.avatarUrl,
       createdAt: this.props.createdAt,
       updatedAt: this.props.updatedAt,
     };

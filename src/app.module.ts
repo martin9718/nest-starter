@@ -4,6 +4,7 @@ import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { appConfig } from './shared/config/app.config';
+import { storageConfig } from './shared/config/storage.config';
 import { validateEnv } from './shared/config/env.schema';
 import { AuthModule } from './modules/auth/auth.module';
 import { RolesModule } from './modules/roles/roles.module';
@@ -17,7 +18,7 @@ import { AllExceptionsFilter } from './shared/infrastructure/http/filters/all-ex
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
-      load: [appConfig],
+      load: [appConfig, storageConfig],
     }),
     DatabaseModule,
     AuthInfrastructureModule,
