@@ -24,8 +24,10 @@ export class UpdateRoleUseCase {
 
     const updated = role.update({
       name: dto.name,
+      displayName: dto.displayName,
       description: dto.description,
       permissions: dto.permissions,
+      isActive: dto.isActive,
     });
     await this.roles.update(updated);
     return updated.toResponse();

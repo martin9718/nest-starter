@@ -7,7 +7,6 @@ interface UserProps {
   name: string;
   passwordHash: string;
   role: UserRole;
-  roleId: string | null;
   avatarUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -18,7 +17,6 @@ export interface UserResponse {
   email: string;
   name: string;
   role: UserRole;
-  roleId: string | null;
   avatarUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -32,7 +30,6 @@ export class User {
     name: string;
     passwordHash: string;
     role: UserRole;
-    roleId?: string | null;
   }): User {
     const now = new Date();
     return new User({
@@ -41,7 +38,6 @@ export class User {
       name: input.name,
       passwordHash: input.passwordHash,
       role: input.role,
-      roleId: input.roleId ?? null,
       avatarUrl: null,
       createdAt: now,
       updatedAt: now,
@@ -55,14 +51,12 @@ export class User {
   update(changes: {
     name?: string;
     role?: UserRole;
-    roleId?: string | null;
     avatarUrl?: string | null;
   }): User {
     return new User({
       ...this.props,
       name: changes.name ?? this.props.name,
       role: changes.role ?? this.props.role,
-      roleId: changes.roleId === undefined ? this.props.roleId : changes.roleId,
       avatarUrl:
         changes.avatarUrl === undefined
           ? this.props.avatarUrl
@@ -91,10 +85,6 @@ export class User {
     return this.props.role;
   }
 
-  get roleId(): string | null {
-    return this.props.roleId;
-  }
-
   get avatarUrl(): string | null {
     return this.props.avatarUrl;
   }
@@ -113,7 +103,6 @@ export class User {
       email: this.props.email,
       name: this.props.name,
       role: this.props.role,
-      roleId: this.props.roleId,
       avatarUrl: this.props.avatarUrl,
       createdAt: this.props.createdAt,
       updatedAt: this.props.updatedAt,

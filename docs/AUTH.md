@@ -1,9 +1,11 @@
 # Authentication & authorization
 
-How nest-starter authenticates requests (tokens) and authorizes them (roles &
-permissions). Both are **shared infrastructure** under
-`src/shared/infrastructure/auth/`, consumed by every module via guards — not a
-module you create per the [Module Creation Guide](./MODULE_CREATION_GUIDE.md).
+How nest-starter authenticates requests (tokens) and authorizes them (RBAC with
+per-user overrides). The **authentication** plumbing (token issuing/verifying,
+guards) is shared infrastructure under `src/shared/infrastructure/auth/`. The
+**authorization** model lives in three feature modules — `permissions`, `roles`,
+and `access-control` — built per the
+[Module Creation Guide](./MODULE_CREATION_GUIDE.md).
 
 ## Authentication & tokens
 
@@ -38,28 +40,66 @@ Flow:
 > instant revocation of access tokens too, add a denylist (e.g. Redis) — don't
 > make `JwtAuthGuard` hit the DB per request.
 
-## Roles & permissions
+## Authorization model (RBAC + overrides)
 
-The **`roles`** module shows how authorization is assigned. The model is RBAC
-resolved **at login** (no per-request DB lookup — auth stays stateless):
+Full RBAC with per-user overrides, resolved **at login** (no per-request DB
+lookup — auth stays stateless).
 
-- A **role** (`roles` table) stores a `name` + an **array of permission codes**
-  (`permissions text[]`), each code belonging to the in-code `PERMISSIONS`
-  catalog. Codes are validated against `PERMISSION_CODES` when a role is
-  created/updated, so the DB never holds an unknown code.
-- A **user** points to a role via a nullable `role_id` FK
-  (`ON DELETE SET NULL`). Assigning is just setting `roleId` on create/update
-  user; the use-case validates the role exists (reusing `RoleNotFoundError`).
-- At **login**, `LoginUseCase` loads the user's role and copies
-  `role.permissions` into the JWT `permissions` claim. The `PermissionsGuard`
-  then reads that claim per request — no DB hit.
-- The coarse `UserRole` enum (`admin`/`user`) is **only** for the admin
-  **bypass** (admin skips all permission checks); granular access comes from the
-  role. An admin needs no `roleId`.
+### The permission catalog is hybrid
 
-> Direct per-user permissions (overriding the role) are intentionally **not**
-> modeled. If ever needed, add a `users.extra_permissions text[]` column and
-> union it with `role.permissions` at login — no rework of the above.
+The in-code `PERMISSIONS` const (`src/shared/infrastructure/auth/permissions/`)
+is the **source of truth**: it's what `@Permissions(PERMISSIONS.USERS.WRITE)`
+references (type-safe) and what the guard checks. The `permissions` **table** is
+a **seeded mirror** of that catalog — it exists so the join tables can FK to it.
+
+> **Adding a permission** = add it to the in-code catalog, then re-run the
+> seeder so the table gets the new row. The DB can't have a permission the code
+> doesn't check, so the code owns the list — the table just reflects it.
+
+### The tables
+
+- `permissions` — the catalog mirror (`code` unique + `display_name` +
+  `description`).
+- `roles` — `name`, `display_name`, `description`, `is_active`. A role groups
+  permissions.
+- `role_permissions` — which permissions a role has (M:N).
+- `user_roles` — a user can have **many** roles (M:N).
+- `user_permissions` — direct per-user **overrides**, each with an `effect`
+  (`ALLOW` | `DENY`) and optional `reason`. The composite PK
+  `(user_id, permission_id)` stops a permission from being both allowed and
+  denied.
+
+Both `roles` and `permissions` carry a nullable **`display_name`** — a
+human-readable label (e.g. Spanish) for the front-end to show instead of the
+machine `name`/`code`. The seeders fill it in.
+
+### Effective permissions
+
+Computed by `AccessControlRepository.resolveEffectivePermissions(userId)` (in the
+`access-control` module) and copied into the JWT `permissions` claim at login:
+
+```
+effective = ( permissions of the user's ACTIVE roles  ∪  ALLOW overrides )
+            − DENY overrides
+```
+
+Precedence: **DENY wins** over everything; otherwise a permission is granted if
+any role or an ALLOW override provides it; **default-deny** (absent = denied).
+Inactive roles (`is_active = false`) contribute nothing. Because the set lives in
+the token, changes apply on the next login/refresh.
+
+### Admin: a role, not a bypass
+
+There is **no admin bypass** — the guard treats every user the same. The admin is
+just a user assigned the seeded **`super-admin`** role, which holds **every**
+permission. Removing the bypass means privilege requires an explicit, auditable
+grant, not flipping one field.
+
+> Trade-off: a new permission doesn't reach `super-admin` automatically — re-run
+> the seeder (it grants the whole catalog to `super-admin`) after adding one.
+
+The `users.role` enum (`admin`/`user`) is kept **only as a front-end label** (to
+vary UI) and carries **no** authorization power.
 
 ## Protecting an endpoint
 

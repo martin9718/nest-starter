@@ -6,7 +6,6 @@ import {
   Table,
   UpdatedAt,
 } from 'sequelize-typescript';
-import type { PermissionCode } from '../../../../../shared/infrastructure/auth/permissions/permissions.constants';
 
 @Table({ tableName: 'roles', underscored: true })
 export class RoleModel extends Model {
@@ -17,14 +16,13 @@ export class RoleModel extends Model {
   name: string;
 
   @Column({ type: DataType.STRING, allowNull: true })
+  displayName: string | null;
+
+  @Column({ type: DataType.STRING, allowNull: true })
   description: string | null;
 
-  @Column({
-    type: DataType.ARRAY(DataType.STRING),
-    allowNull: false,
-    defaultValue: [],
-  })
-  permissions: PermissionCode[];
+  @Column({ type: DataType.BOOLEAN, allowNull: false, defaultValue: true })
+  isActive: boolean;
 
   @CreatedAt
   createdAt: Date;

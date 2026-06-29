@@ -307,9 +307,11 @@ Then register `ProductsModule` in `src/app.module.ts` `imports`.
 
 Add the module's permission codes to the central catalog
 `src/shared/infrastructure/auth/permissions/permissions.constants.ts`. The
-catalog lives **in code** (it is the single source of truth — type-safe, no
-`permissions` table). The same file derives a flattened `PERMISSION_CODES`
-array + a `PermissionCode` union from it:
+catalog lives **in code** as the single source of truth (type-safe). A
+`permissions` **table** mirrors it (seeded) so the RBAC join tables can FK to
+each permission — but the code owns the list (see
+[Authentication & authorization](./AUTH.md)). The same file derives a flattened
+`PERMISSION_CODES` array + a `PermissionCode` union from it:
 
 ```ts
 export const PERMISSIONS = {
@@ -363,8 +365,7 @@ Cross-cutting subsystems are **not** feature modules — they live in
 `src/shared/` and are documented separately:
 
 - **[Authentication & authorization](./AUTH.md)** — login, access/refresh
-  tokens, and the roles & permissions model (how `roleId` and `@Permissions`
-  work).
+  tokens, and the RBAC model (roles, permissions, and per-user overrides).
 - **[File storage & uploads](./STORAGE.md)** — the `FileStorage` port, the
   local/s3 adapters, and the file-upload endpoint pattern.
 - **[Email](./EMAIL.md)** — the `Mailer` port, React Email templates, the
@@ -416,16 +417,17 @@ Cross-cutting subsystems are **not** feature modules — they live in
 - **Auth:** protect endpoints with `@UseGuards(JwtAuthGuard, PermissionsGuard)` +
   `@Permissions(...)`. There is no `@Public()` — public endpoints simply omit the
   guards. Inject the caller with `@User()`.
-- **Array columns:** for a list-of-scalars column (e.g. permission codes) use
+- **Array columns:** for a list-of-scalars column (e.g. a set of string tags) use
   `DataType.ARRAY(DataType.STRING)` on the model and `Sequelize.ARRAY(...)` in
-  the migration (`defaultValue: []`). Postgres-native — no join table for simple
-  value lists.
+  the migration (`defaultValue: []`). Postgres-native — fine for simple value
+  lists with no relationships of their own. A real M:N (e.g. role↔permission)
+  still uses a join table.
 - **Cross-module dependency:** a module may depend on another module's **domain
-  port** (e.g. users → `RoleRepository` to validate a `roleId`). Wire it by
-  importing the other module (which `exports` its repo port) and injecting the
-  port; validate existence in the use-case and **reuse the other module's domain
-  error** (e.g. `RoleNotFoundError`). Keep it acyclic — depend in one direction
-  only (users → roles, never back).
+  port** (e.g. an assignment use-case using `RoleRepository` to check a
+  referenced role exists). Wire it by importing the other module (which
+  `exports` its repo port) and injecting the port; validate existence in the
+  use-case and **reuse the other module's domain error** (e.g.
+  `RoleNotFoundError`). Keep it acyclic — depend in one direction only.
 - **Application services:** the default is one use-case per action, but when
   several use-cases share non-trivial logic, extract a plain `@Injectable()`
   **application service** (e.g. `AuthSessionService`) instead of duplicating or

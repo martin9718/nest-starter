@@ -2,6 +2,7 @@ import type { PermissionCode } from '../../../../shared/infrastructure/auth/perm
 
 export interface CreateRoleDto {
   name: string;
+  displayName?: string;
   description?: string;
   permissions: PermissionCode[];
 }

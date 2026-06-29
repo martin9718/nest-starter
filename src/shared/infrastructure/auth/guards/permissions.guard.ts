@@ -11,7 +11,6 @@ import {
   PermissionMetadata,
   PermissionMode,
 } from '../decorators/permissions.decorator';
-import { UserRole } from '../enums/user-role.enum';
 import { AuthenticatedUser } from '../types/authenticated-user';
 
 @Injectable()
@@ -35,10 +34,6 @@ export class PermissionsGuard implements CanActivate {
 
     if (!user) {
       throw new ForbiddenException();
-    }
-
-    if (user.role === UserRole.ADMIN) {
-      return true;
     }
 
     const { codes, mode } = metadata;

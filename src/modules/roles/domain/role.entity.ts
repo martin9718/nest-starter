@@ -4,8 +4,10 @@ import type { PermissionCode } from '../../../shared/infrastructure/auth/permiss
 interface RoleProps {
   id: string;
   name: string;
+  displayName: string | null;
   description: string | null;
   permissions: PermissionCode[];
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -13,8 +15,10 @@ interface RoleProps {
 export interface RoleResponse {
   id: string;
   name: string;
+  displayName: string | null;
   description: string | null;
   permissions: PermissionCode[];
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,6 +28,7 @@ export class Role {
 
   static create(input: {
     name: string;
+    displayName?: string;
     description?: string;
     permissions: PermissionCode[];
   }): Role {
@@ -31,8 +36,10 @@ export class Role {
     return new Role({
       id: randomUUID(),
       name: input.name,
+      displayName: input.displayName ?? null,
       description: input.description ?? null,
       permissions: input.permissions,
+      isActive: true,
       createdAt: now,
       updatedAt: now,
     });
@@ -44,14 +51,18 @@ export class Role {
 
   update(changes: {
     name?: string;
+    displayName?: string;
     description?: string;
     permissions?: PermissionCode[];
+    isActive?: boolean;
   }): Role {
     return new Role({
       ...this.props,
       name: changes.name ?? this.props.name,
+      displayName: changes.displayName ?? this.props.displayName,
       description: changes.description ?? this.props.description,
       permissions: changes.permissions ?? this.props.permissions,
+      isActive: changes.isActive ?? this.props.isActive,
       updatedAt: new Date(),
     });
   }
@@ -64,12 +75,20 @@ export class Role {
     return this.props.name;
   }
 
+  get displayName(): string | null {
+    return this.props.displayName;
+  }
+
   get description(): string | null {
     return this.props.description;
   }
 
   get permissions(): PermissionCode[] {
     return this.props.permissions;
+  }
+
+  get isActive(): boolean {
+    return this.props.isActive;
   }
 
   get createdAt(): Date {
@@ -84,8 +103,10 @@ export class Role {
     return {
       id: this.props.id,
       name: this.props.name,
+      displayName: this.props.displayName,
       description: this.props.description,
       permissions: this.props.permissions,
+      isActive: this.props.isActive,
       createdAt: this.props.createdAt,
       updatedAt: this.props.updatedAt,
     };

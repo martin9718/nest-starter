@@ -12,10 +12,18 @@ import { GetRoleController } from './infrastructure/http/controllers/get-role.co
 import { ListRolesController } from './infrastructure/http/controllers/list-roles.controller';
 import { UpdateRoleController } from './infrastructure/http/controllers/update-role.controller';
 import { SequelizeRoleRepository } from './infrastructure/persistence/sequelize-role.repository';
+import { PermissionModel } from '../permissions/infrastructure/persistence/models/permission.model';
+import { RolePermissionModel } from './infrastructure/persistence/models/role-permission.model';
 import { RoleModel } from './infrastructure/persistence/models/role.model';
 
 @Module({
-  imports: [SequelizeModule.forFeature([RoleModel])],
+  imports: [
+    SequelizeModule.forFeature([
+      RoleModel,
+      RolePermissionModel,
+      PermissionModel,
+    ]),
+  ],
   controllers: [
     CreateRoleController,
     ListRolesController,

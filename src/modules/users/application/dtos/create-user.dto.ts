@@ -5,5 +5,4 @@ export interface CreateUserDto {
   name: string;
   password: string;
   role?: UserRole;
-  roleId?: string;
 }

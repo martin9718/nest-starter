@@ -18,6 +18,11 @@ export class CreateRoleHttpDto {
   @MinLength(2)
   name: string;
 
+  @ApiPropertyOptional({ example: 'Editor de contenido' })
+  @IsOptional()
+  @IsString()
+  displayName?: string;
+
   @ApiPropertyOptional({ example: 'Can manage content' })
   @IsOptional()
   @IsString()

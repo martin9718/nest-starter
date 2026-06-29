@@ -16,6 +16,7 @@ export class CreateRoleUseCase {
 
     const role = Role.create({
       name: dto.name,
+      displayName: dto.displayName,
       description: dto.description,
       permissions: dto.permissions,
     });

@@ -4,5 +4,4 @@ export interface UpdateUserDto {
   id: string;
   name?: string;
   role?: UserRole;
-  roleId?: string;
 }

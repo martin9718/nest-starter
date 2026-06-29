@@ -3,6 +3,8 @@ import type { PermissionCode } from '../../../../shared/infrastructure/auth/perm
 export interface UpdateRoleDto {
   id: string;
   name?: string;
+  displayName?: string;
   description?: string;
   permissions?: PermissionCode[];
+  isActive?: boolean;
 }

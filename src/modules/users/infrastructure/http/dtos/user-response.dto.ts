@@ -14,9 +14,6 @@ export class UserResponseDto {
   @ApiProperty({ enum: UserRole })
   role: UserRole;
 
-  @ApiProperty({ format: 'uuid', nullable: true })
-  roleId: string | null;
-
   @ApiProperty({
     nullable: true,
     example: 'http://localhost:3000/storage/avatars/abc.jpg',

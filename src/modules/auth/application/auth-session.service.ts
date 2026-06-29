@@ -3,7 +3,7 @@ import type { ConfigType } from '@nestjs/config';
 import { RefreshTokenHasher } from '../../../shared/application/security/refresh-token-hasher';
 import { authConfig } from '../../../shared/config/auth.config';
 import { TokenService } from '../../../shared/infrastructure/auth/token/token.service';
-import { RoleRepository } from '../../roles/domain/role.repository';
+import { AccessControlRepository } from '../../access-control/domain/access-control.repository';
 import { User } from '../../users/domain/user.entity';
 import { RefreshToken } from '../domain/refresh-token.entity';
 import { RefreshTokenRepository } from '../domain/refresh-token.repository';
@@ -14,7 +14,7 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 @Injectable()
 export class AuthSessionService {
   constructor(
-    private readonly roles: RoleRepository,
+    private readonly accessControl: AccessControlRepository,
     private readonly tokenService: TokenService,
     private readonly refreshTokens: RefreshTokenRepository,
     private readonly refreshTokenHasher: RefreshTokenHasher,
@@ -23,9 +23,9 @@ export class AuthSessionService {
   ) {}
 
   async issueFor(user: User): Promise<AuthSession> {
-    const permissions = user.roleId
-      ? ((await this.roles.findById(user.roleId))?.permissions ?? [])
-      : [];
+    const permissions = await this.accessControl.resolveEffectivePermissions(
+      user.id,
+    );
 
     const accessToken = await this.tokenService.issue({
       sub: user.id,

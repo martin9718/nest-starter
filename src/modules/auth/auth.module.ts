@@ -4,7 +4,7 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { SecurityModule } from '../../shared/infrastructure/security/security.module';
 import { AuthModule as AuthInfrastructureModule } from '../../shared/infrastructure/auth/auth.module';
 import { authConfig } from '../../shared/config/auth.config';
-import { RolesModule } from '../roles/roles.module';
+import { AccessControlModule } from '../access-control/access-control.module';
 import { UsersModule } from '../users/users.module';
 import { AuthSessionService } from './application/auth-session.service';
 import { GetMeUseCase } from './application/get-me.use-case';
@@ -22,7 +22,7 @@ import { SequelizeRefreshTokenRepository } from './infrastructure/persistence/se
 @Module({
   imports: [
     UsersModule,
-    RolesModule,
+    AccessControlModule,
     SecurityModule,
     AuthInfrastructureModule,
     ConfigModule.forFeature(authConfig),

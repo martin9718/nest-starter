@@ -3,7 +3,6 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { MailModule } from '../../shared/infrastructure/mail/mail.module';
 import { SecurityModule } from '../../shared/infrastructure/security/security.module';
 import { StorageModule } from '../../shared/infrastructure/storage/storage.module';
-import { RolesModule } from '../roles/roles.module';
 import { CreateUserUseCase } from './application/create-user.use-case';
 import { DeleteUserUseCase } from './application/delete-user.use-case';
 import { GetUserUseCase } from './application/get-user.use-case';
@@ -26,7 +25,6 @@ import { UserModel } from './infrastructure/persistence/models/user.model';
     SecurityModule,
     StorageModule,
     MailModule,
-    RolesModule,
   ],
   controllers: [
     CreateUserController,

@@ -25,9 +25,6 @@ export class UserModel extends Model {
   @Column({ type: DataType.ENUM(...Object.values(UserRole)), allowNull: false })
   role: UserRole;
 
-  @Column({ type: DataType.UUID, allowNull: true })
-  roleId: string | null;
-
   @Column({ type: DataType.STRING, allowNull: true })
   avatarUrl: string | null;
 
