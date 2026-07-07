@@ -4,7 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 export function setupSwagger(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle('Nest Starter API')
-    .setDescription('Nest Starter NestJS boilerplate REST API')
+    .setDescription('NestJS boilerplate REST API')
     .setVersion('1.0')
     .addBearerAuth()
     .build();
